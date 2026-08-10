@@ -31,6 +31,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--base-config", type=Path)
     parser.add_argument("--output-config", type=Path)
     parser.add_argument("--copy-auth", action="store_true")
+    parser.add_argument("--feishu-allow-user", action="append", default=[])
     parser.add_argument("--validate", action="store_true")
     parser.add_argument("--force", action="store_true")
     return parser.parse_args()
@@ -194,6 +195,14 @@ def provision(args: argparse.Namespace) -> dict[str, Any]:
     )
     base = read_json(base_config_path) if base_config_path.is_file() else {}
     merged = deep_merge(base, overlay)
+    if args.feishu_allow_user:
+        feishu = merged.get("channels", {}).get("feishu")
+        if not isinstance(feishu, dict):
+            raise ProvisionError(
+                "--feishu-allow-user requires channels.feishu in the base config"
+            )
+        feishu["dmPolicy"] = "allowlist"
+        feishu["allowFrom"] = sorted(set(args.feishu_allow_user))
 
     provision_workspaces(state_dir, project_root, manifest)
     if args.copy_auth:
@@ -219,6 +228,9 @@ def provision(args: argparse.Namespace) -> dict[str, Any]:
         "roles": sorted(manifest),
         "workspaces": str(state_dir / "workspaces"),
         "validated": bool(args.validate),
+        "feishu_dm_policy": merged.get("channels", {})
+        .get("feishu", {})
+        .get("dmPolicy"),
     }
 
 

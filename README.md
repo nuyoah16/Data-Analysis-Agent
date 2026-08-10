@@ -17,12 +17,13 @@
 - 需求规划、SQL 取数、数据质检、实验评估、异动归因和报告生成等专项 Skills。
 - 可复现的实验检验、CSV 质量检查和加和指标维度贡献拆解脚本。
 - Main 审阅、产物完整性校验、分支复查与结构化报告生成。
+- Main、Planner、SQL、Analyst、Reporter 五角色 OpenClaw 配置、Skills 隔离与最小工具权限。
+- 实验增量与两层维度异动归因端到端回归案例。
 
 当前尚未完成：
 
-- 专业 Sub-agents 配置与真实任务编排。
-- Docker 沙箱镜像的本机运行验证。
-- 飞书进度通知与端到端回归测试。
+- 安装 Docker 后的 OpenClaw `sessions_spawn` 真实多 Agent 会话与沙箱实跑。
+- 飞书真实消息的进度通知回归（生成配置已收紧为单用户 allowlist）。
 
 ## 设计文档
 
@@ -30,6 +31,8 @@
 - [实施路线图](docs/roadmap.md)
 - [OpenClaw 多 Agent 运行时](docs/openclaw-runtime.md)
 - [审阅与分支复查](docs/review-and-retry.md)
+- [飞书进度与入口权限](docs/feishu-progress.md)
+- [验收结果](docs/acceptance.md)
 
 ## 本地开发
 
@@ -67,6 +70,15 @@ python3 scripts/provision_openclaw.py \
 ```
 
 该命令为 Main、Planner、SQL、Analyst 和 Reporter 生成独立工作区，按角色分配 Skills 与工具权限，并输出一份不含仓库密钥的 OpenClaw 运行配置。
+
+### 运行端到端案例
+
+```bash
+python3 examples/run_demo.py --scenario experiment
+python3 examples/run_demo.py --scenario anomaly
+```
+
+两个案例分别验证实验增量评估和两层维度异动归因，产物包含 SQL、数据、质检、分析、审阅、报告、进度与运行指标。
 
 ## 仓库边界
 

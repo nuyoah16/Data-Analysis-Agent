@@ -25,6 +25,7 @@ python3 scripts/provision_openclaw.py \
   --state-dir /path/to/openclaw-state \
   --base-config /path/to/openclaw-state/openclaw.json \
   --output-config /path/to/openclaw-state/openclaw.data-analysis.json \
+  --feishu-allow-user <open-id> \
   --copy-auth \
   --validate
 ```

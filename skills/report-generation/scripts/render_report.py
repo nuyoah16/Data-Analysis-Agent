@@ -177,8 +177,40 @@ def render(args: argparse.Namespace) -> str:
     for analysis in analyses:
         lines.append(f"### {analysis.get('method', 'Analysis')}")
         lines.append("")
-        for key, value in flatten("", analysis.get("results", {})):
+        results = analysis.get("results", {})
+        for key, value in flatten("", results):
+            if key == "top_contributions":
+                continue
             lines.append(f"- {key}: {format_value(value)}")
+        top_contributions = (
+            results.get("top_contributions") if isinstance(results, dict) else None
+        )
+        if isinstance(top_contributions, list) and top_contributions:
+            dimension_order = results.get("dimension_columns", [])
+            lines.extend(
+                [
+                    "",
+                    "#### Top Contributions",
+                    "",
+                    "| Dimensions | Baseline | Current | Delta | Contribution |",
+                    "| --- | ---: | ---: | ---: | ---: |",
+                ]
+            )
+            for item in top_contributions:
+                item_dimensions = item.get("dimensions", {})
+                ordered_keys = [
+                    key for key in dimension_order if key in item_dimensions
+                ] + [key for key in item_dimensions if key not in dimension_order]
+                dimensions = ", ".join(
+                    f"{key}={item_dimensions[key]}" for key in ordered_keys
+                )
+                share = item.get("contribution_share")
+                share_text = "not available" if share is None else f"{share:.2%}"
+                lines.append(
+                    f"| {dimensions} | {format_value(item.get('baseline'))} | "
+                    f"{format_value(item.get('current'))} | {format_value(item.get('delta'))} | "
+                    f"{share_text} |"
+                )
         lines.append("")
 
     lines.extend(["## Evidence", ""])

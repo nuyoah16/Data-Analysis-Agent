@@ -85,6 +85,19 @@ class ProvisionOpenClawTests(unittest.TestCase):
         backups = list(self.state_dir.glob("demo.json.backup.*"))
         self.assertEqual(len(backups), 1)
 
+    def test_restricts_feishu_to_explicit_user_allowlist(self):
+        result = self.command(
+            "--feishu-allow-user",
+            "ou_demo_user",
+            "--feishu-allow-user",
+            "ou_demo_user",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        config = json.loads(self.output_config.read_text(encoding="utf-8"))
+        self.assertEqual(config["channels"]["feishu"]["dmPolicy"], "allowlist")
+        self.assertEqual(config["channels"]["feishu"]["allowFrom"], ["ou_demo_user"])
+
     @unittest.skipUnless(shutil.which("openclaw"), "openclaw CLI is not installed")
     def test_template_validates_with_installed_openclaw(self):
         environment = os.environ.copy()
