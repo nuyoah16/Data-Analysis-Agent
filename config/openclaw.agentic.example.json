@@ -1,0 +1,155 @@
+{
+  "agents": {
+    "defaults": {
+      "subagents": {
+        "maxSpawnDepth": 1,
+        "maxChildrenPerAgent": 4,
+        "maxConcurrent": 4,
+        "runTimeoutSeconds": 900,
+        "archiveAfterMinutes": 120
+      }
+    },
+    "list": [
+      {
+        "id": "main",
+        "default": true,
+        "name": "Data Analysis Orchestrator",
+        "workspace": "${OPENCLAW_DEMO_STATE}/workspaces/main",
+        "agentDir": "${OPENCLAW_DEMO_STATE}/agents/main/agent",
+        "sandbox": {"mode": "off"},
+        "subagents": {
+          "allowAgents": ["planner", "sql", "analyst", "reporter"]
+        },
+        "tools": {
+          "profile": "full",
+          "allow": [
+            "read",
+            "write",
+            "edit",
+            "sessions_list",
+            "sessions_history",
+            "sessions_send",
+            "sessions_spawn",
+            "session_status",
+            "message"
+          ],
+          "deny": ["exec", "process", "browser", "canvas", "gateway", "cron", "nodes"]
+        }
+      },
+      {
+        "id": "planner",
+        "name": "Analysis Planner",
+        "workspace": "${OPENCLAW_DEMO_STATE}/workspaces/planner",
+        "agentDir": "${OPENCLAW_DEMO_STATE}/agents/planner/agent",
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent",
+          "workspaceAccess": "rw",
+          "docker": {
+            "image": "data-analysis-agent-sandbox:bookworm",
+            "network": "none",
+            "binds": [
+              "${OPENCLAW_DEMO_ROOT}:/project:ro",
+              "${OPENCLAW_DEMO_ROOT}/data-analysis/runs:/runs:rw"
+            ]
+          }
+        },
+        "subagents": {"allowAgents": []},
+        "tools": {
+          "profile": "full",
+          "allow": ["read", "write", "edit", "session_status"],
+          "deny": ["group:runtime", "group:sessions", "group:web", "group:ui", "group:automation", "group:messaging", "nodes"]
+        }
+      },
+      {
+        "id": "sql",
+        "name": "SQL Retrieval Agent",
+        "workspace": "${OPENCLAW_DEMO_STATE}/workspaces/sql",
+        "agentDir": "${OPENCLAW_DEMO_STATE}/agents/sql/agent",
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent",
+          "workspaceAccess": "rw",
+          "docker": {
+            "image": "data-analysis-agent-sandbox:bookworm",
+            "network": "none",
+            "binds": [
+              "${OPENCLAW_DEMO_ROOT}:/project:ro",
+              "${OPENCLAW_DEMO_ROOT}/data-analysis/runs:/runs:rw"
+            ]
+          }
+        },
+        "subagents": {"allowAgents": []},
+        "tools": {
+          "profile": "full",
+          "allow": ["read", "write", "edit", "exec", "process", "session_status"],
+          "deny": ["group:sessions", "group:web", "group:ui", "group:automation", "group:messaging", "nodes"]
+        }
+      },
+      {
+        "id": "analyst",
+        "name": "Analysis and Quality Agent",
+        "workspace": "${OPENCLAW_DEMO_STATE}/workspaces/analyst",
+        "agentDir": "${OPENCLAW_DEMO_STATE}/agents/analyst/agent",
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent",
+          "workspaceAccess": "rw",
+          "docker": {
+            "image": "data-analysis-agent-sandbox:bookworm",
+            "network": "none",
+            "binds": [
+              "${OPENCLAW_DEMO_ROOT}:/project:ro",
+              "${OPENCLAW_DEMO_ROOT}/data-analysis/runs:/runs:rw"
+            ]
+          }
+        },
+        "subagents": {"allowAgents": []},
+        "tools": {
+          "profile": "full",
+          "allow": ["read", "write", "edit", "exec", "process", "session_status"],
+          "deny": ["group:sessions", "group:web", "group:ui", "group:automation", "group:messaging", "nodes"]
+        }
+      },
+      {
+        "id": "reporter",
+        "name": "Analysis Report Agent",
+        "workspace": "${OPENCLAW_DEMO_STATE}/workspaces/reporter",
+        "agentDir": "${OPENCLAW_DEMO_STATE}/agents/reporter/agent",
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent",
+          "workspaceAccess": "rw",
+          "docker": {
+            "image": "data-analysis-agent-sandbox:bookworm",
+            "network": "none",
+            "binds": [
+              "${OPENCLAW_DEMO_ROOT}:/project:ro",
+              "${OPENCLAW_DEMO_ROOT}/data-analysis/runs:/runs:rw"
+            ]
+          }
+        },
+        "subagents": {"allowAgents": []},
+        "tools": {
+          "profile": "full",
+          "allow": ["read", "write", "edit", "session_status"],
+          "deny": ["group:runtime", "group:sessions", "group:web", "group:ui", "group:automation", "group:messaging", "nodes"]
+        }
+      }
+    ]
+  },
+  "tools": {
+    "sessions": {"visibility": "tree"},
+    "loopDetection": {
+      "enabled": true,
+      "historySize": 30,
+      "warningThreshold": 8,
+      "criticalThreshold": 16
+    },
+    "subagents": {
+      "tools": {
+        "deny": ["gateway", "cron", "nodes", "browser", "canvas", "message"]
+      }
+    }
+  }
+}

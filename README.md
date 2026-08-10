@@ -28,6 +28,7 @@
 
 - [系统架构](docs/architecture.md)
 - [实施路线图](docs/roadmap.md)
+- [OpenClaw 多 Agent 运行时](docs/openclaw-runtime.md)
 
 ## 本地开发
 
@@ -54,6 +55,17 @@ python3 data-analysis/scripts/run_manager.py create-attempt \
 ```
 
 运行产物写入`data-analysis/runs/<run-id>/`，该目录不进入Git；产物结构由[data-analysis/contracts](data-analysis/contracts/README.md)定义。
+
+### 生成多 Agent 运行配置
+
+```bash
+python3 scripts/provision_openclaw.py \
+  --state-dir /path/to/openclaw-state \
+  --copy-auth \
+  --validate
+```
+
+该命令为 Main、Planner、SQL、Analyst 和 Reporter 生成独立工作区，按角色分配 Skills 与工具权限，并输出一份不含仓库密钥的 OpenClaw 运行配置。
 
 ## 仓库边界
 

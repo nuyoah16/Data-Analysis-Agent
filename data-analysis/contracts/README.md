@@ -7,6 +7,7 @@ specialized sub-agents.
 | --- | --- | --- |
 | `request.schema.json` | Main | Planner |
 | `plan.schema.json` | Planner | Main, SQL, Analyst |
+| `route.schema.json` | Main routing policy | Main orchestrator |
 | `manifest.schema.json` | Run manager | All agents |
 | `quality.schema.json` | Analyst | Main, Reporter |
 | `analysis.schema.json` | Analyst | Main, Reporter |

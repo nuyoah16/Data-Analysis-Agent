@@ -1,0 +1,18 @@
+{
+  "main": {
+    "skills": ["request-planning", "report-generation"]
+  },
+  "planner": {
+    "skills": ["request-planning"]
+  },
+  "sql": {
+    "skills": ["sql-query"],
+    "support_paths": ["data-analyst/scripts"]
+  },
+  "analyst": {
+    "skills": ["data-quality", "experiment-analysis", "anomaly-attribution"]
+  },
+  "reporter": {
+    "skills": ["report-generation"]
+  }
+}
