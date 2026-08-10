@@ -1,8 +1,13 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # data-init.sh - Initialize data analysis workspace
 # Usage: ./data-init.sh
 
-DATA_DIR="${HOME}/.openclaw/workspace/data-analysis"
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DEFAULT_WORKSPACE="$(cd -- "$SCRIPT_DIR/../../.." && pwd)"
+WORKSPACE_DIR="${OPENCLAW_WORKSPACE:-$DEFAULT_WORKSPACE}"
+DATA_DIR="${DATA_ANALYSIS_DIR:-$WORKSPACE_DIR/data-analysis}"
 
 echo "🚀 Initializing Data Analysis Workspace"
 echo "======================================="

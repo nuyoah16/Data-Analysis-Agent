@@ -152,9 +152,11 @@ SELECT
     SUM(CASE WHEN name IS NULL THEN 1 ELSE 0 END) as null_names
 FROM users;
 
--- Standardize text
-UPDATE products
-SET category = LOWER(TRIM(category));
+-- Standardize text in the analysis result without mutating source data
+SELECT
+    product_id,
+    LOWER(TRIM(category)) AS normalized_category
+FROM products;
 
 -- Remove outliers (IQR method)
 WITH stats AS (
