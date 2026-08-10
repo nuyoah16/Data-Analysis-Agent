@@ -38,6 +38,22 @@ python3 -m unittest discover -s tests -v
 
 `query.sh` 只执行通过本地安全校验的只读 SQL，同时要求数据库账号在数据库侧具有只读权限。
 
+### 创建可追溯分析任务
+
+```bash
+python3 data-analysis/scripts/run_manager.py init \
+  --source cli \
+  --request "评估算法组相较固定任务组是否存在增量"
+
+python3 data-analysis/scripts/run_manager.py create-attempt \
+  --run-id <run-id> \
+  --task-id experiment-analysis \
+  --agent analyst \
+  --reason "Initial experiment analysis"
+```
+
+运行产物写入`data-analysis/runs/<run-id>/`，该目录不进入Git；产物结构由[data-analysis/contracts](data-analysis/contracts/README.md)定义。
+
 ## 仓库边界
 
 本仓库只跟踪可复用的 Agent 配置、Skills、脚本、文档和脱敏示例。OpenClaw 运行状态、个人上下文、密钥、本地数据和每次分析的运行产物不进入版本库。

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "review.schema.json",
+  "title": "Main Agent Review",
+  "type": "object",
+  "required": ["schema_version", "run_id", "decision", "reviewer", "issues", "reviewed_at"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "run_id": {"type": "string"},
+    "decision": {"type": "string", "enum": ["approve", "revise", "reject"]},
+    "reviewer": {"type": "string"},
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["task_id", "severity", "message"],
+        "properties": {
+          "task_id": {"type": "string"},
+          "severity": {"type": "string", "enum": ["info", "warning", "error"]},
+          "message": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    "reviewed_at": {"type": "string", "format": "date-time"}
+  },
+  "additionalProperties": false
+}
