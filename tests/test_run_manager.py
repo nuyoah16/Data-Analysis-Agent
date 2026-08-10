@@ -90,7 +90,15 @@ class RunManagerTests(unittest.TestCase):
         for attempt_id in ("001", "002"):
             attempt_dir = target / "tasks" / "experiment-analysis" / "attempts" / attempt_id
             self.assertTrue((attempt_dir / "attempt.json").is_file())
-            for directory in ("inputs", "sql", "data", "analysis", "report", "logs"):
+            for directory in (
+                "inputs",
+                "sql",
+                "data",
+                "analysis",
+                "report",
+                "review",
+                "logs",
+            ):
                 self.assertTrue((attempt_dir / directory).is_dir())
 
         second_metadata = json.loads(
@@ -235,6 +243,189 @@ class RunManagerTests(unittest.TestCase):
         self.assertEqual(
             attempt["artifacts"]["analysis-result"]["path"], "analysis/result.json"
         )
+        self.assertEqual(len(attempt["artifacts"]["analysis-result"]["sha256"]), 64)
+        self.assertEqual(attempt["artifacts"]["analysis-result"]["size_bytes"], 3)
+
+    def test_revision_copies_parent_artifacts_and_review_without_overwrite(self):
+        target = self.initialize()
+        self.assertEqual(self.create_attempt().returncode, 0)
+        attempt_dir = target / "tasks" / "experiment-analysis" / "attempts" / "001"
+        analysis = attempt_dir / "analysis" / "analysis.json"
+        analysis.write_text('{"version": 1}\n', encoding="utf-8")
+        self.assertEqual(
+            self.command(
+                "register-artifact",
+                "--run-id",
+                self.run_id,
+                "--task-id",
+                "experiment-analysis",
+                "--attempt-id",
+                "001",
+                "--name",
+                "analysis",
+                "--kind",
+                "analysis",
+                "--path",
+                "analysis/analysis.json",
+            ).returncode,
+            0,
+        )
+        for command in (
+            ("set-run-status", "--run-id", self.run_id, "--status", "running"),
+            (
+                "set-attempt-status",
+                "--run-id",
+                self.run_id,
+                "--task-id",
+                "experiment-analysis",
+                "--attempt-id",
+                "001",
+                "--status",
+                "running",
+            ),
+            (
+                "set-attempt-status",
+                "--run-id",
+                self.run_id,
+                "--task-id",
+                "experiment-analysis",
+                "--attempt-id",
+                "001",
+                "--status",
+                "review",
+            ),
+            ("set-run-status", "--run-id", self.run_id, "--status", "review"),
+        ):
+            result = self.command(*command)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        reviewed = self.command(
+            "review-attempt",
+            "--run-id",
+            self.run_id,
+            "--task-id",
+            "experiment-analysis",
+            "--attempt-id",
+            "001",
+            "--decision",
+            "revise",
+            "--issue",
+            "Metric denominator does not match the plan",
+        )
+        revision = self.create_attempt(
+            "--parent-attempt",
+            "001",
+            "--reason",
+            "Correct denominator and rerun",
+        )
+
+        self.assertEqual(reviewed.returncode, 0, reviewed.stderr)
+        self.assertEqual(revision.returncode, 0, revision.stderr)
+        child_dir = target / "tasks" / "experiment-analysis" / "attempts" / "002"
+        self.assertEqual(
+            (child_dir / "analysis" / "analysis.json").read_text(encoding="utf-8"),
+            '{"version": 1}\n',
+        )
+        self.assertTrue((child_dir / "inputs" / "review-from-001.json").is_file())
+        child = json.loads((child_dir / "attempt.json").read_text(encoding="utf-8"))
+        self.assertEqual(child["artifacts"]["analysis"]["inherited_from_attempt"], "001")
+
+        (child_dir / "analysis" / "analysis.json").write_text(
+            '{"version": 2}\n', encoding="utf-8"
+        )
+        self.assertEqual(
+            analysis.read_text(encoding="utf-8"),
+            '{"version": 1}\n',
+        )
+
+    def test_review_approval_completes_attempt_and_records_review(self):
+        target = self.initialize()
+        self.assertEqual(self.create_attempt().returncode, 0)
+        commands = [
+            ("set-run-status", "--run-id", self.run_id, "--status", "running"),
+            (
+                "set-attempt-status",
+                "--run-id",
+                self.run_id,
+                "--task-id",
+                "experiment-analysis",
+                "--attempt-id",
+                "001",
+                "--status",
+                "running",
+            ),
+            (
+                "set-attempt-status",
+                "--run-id",
+                self.run_id,
+                "--task-id",
+                "experiment-analysis",
+                "--attempt-id",
+                "001",
+                "--status",
+                "review",
+            ),
+            ("set-run-status", "--run-id", self.run_id, "--status", "review"),
+        ]
+        for command in commands:
+            result = self.command(*command)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        attempt_dir = target / "tasks" / "experiment-analysis" / "attempts" / "001"
+        artifact_path = attempt_dir / "analysis" / "analysis.json"
+        artifact_path.write_text("{}\n", encoding="utf-8")
+        registered = self.command(
+            "register-artifact",
+            "--run-id",
+            self.run_id,
+            "--task-id",
+            "experiment-analysis",
+            "--attempt-id",
+            "001",
+            "--name",
+            "analysis",
+            "--kind",
+            "analysis",
+            "--path",
+            "analysis/analysis.json",
+        )
+        self.assertEqual(registered.returncode, 0, registered.stderr)
+
+        approved = self.command(
+            "review-attempt",
+            "--run-id",
+            self.run_id,
+            "--task-id",
+            "experiment-analysis",
+            "--attempt-id",
+            "001",
+            "--decision",
+            "approve",
+        )
+
+        self.assertEqual(approved.returncode, 0, approved.stderr)
+        attempt = json.loads((attempt_dir / "attempt.json").read_text(encoding="utf-8"))
+        review = json.loads(
+            (attempt_dir / "review" / "review.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(attempt["status"], "completed")
+        self.assertEqual(review["decision"], "approve")
+        self.assertIn("review", attempt["artifacts"])
+
+    def test_revision_limit_prevents_unbounded_retry_loop(self):
+        self.initialize()
+        self.assertEqual(self.create_attempt().returncode, 0)
+        self.assertEqual(
+            self.create_attempt("--parent-attempt", "001").returncode,
+            0,
+        )
+        self.assertEqual(
+            self.create_attempt("--parent-attempt", "002").returncode,
+            0,
+        )
+        blocked = self.create_attempt("--parent-attempt", "003")
+        self.assertEqual(blocked.returncode, 2)
+        self.assertIn("maximum of 2 revisions", blocked.stderr)
 
     def test_unknown_run_does_not_create_empty_directory(self):
         result = self.command(

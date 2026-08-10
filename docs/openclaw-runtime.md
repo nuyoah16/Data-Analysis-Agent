@@ -10,7 +10,7 @@ The runtime contains one user-facing Main agent and four isolated workers:
 | `planner` | Metric definitions and task graph | No | No | No | No |
 | `sql` | Guarded read-only retrieval | Yes | Read-only | No | No |
 | `analyst` | Quality, experiment, anomaly analysis | Yes | No | No | No |
-| `reporter` | Evidence-bound report draft | No | No | No | No |
+| `reporter` | Evidence-bound report draft | Sandboxed | No | No | No |
 
 Only Main is a channel target. Workers run through `sessions_spawn`, have
 separate workspaces and auth directories, and cannot recursively spawn agents.

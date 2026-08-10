@@ -16,12 +16,12 @@
 - 可追溯的 run/task/attempt 产物协议与状态机。
 - 需求规划、SQL 取数、数据质检、实验评估、异动归因和报告生成等专项 Skills。
 - 可复现的实验检验、CSV 质量检查和加和指标维度贡献拆解脚本。
+- Main 审阅、产物完整性校验、分支复查与结构化报告生成。
 
 当前尚未完成：
 
 - 专业 Sub-agents 配置与真实任务编排。
-- OpenClaw 层的 Agent 工作区隔离与工具权限收敛。
-- 主 Agent 审阅、驳回、分支重试和进度同步机制。
+- Docker 沙箱镜像的本机运行验证。
 - 飞书进度通知与端到端回归测试。
 
 ## 设计文档
@@ -29,6 +29,7 @@
 - [系统架构](docs/architecture.md)
 - [实施路线图](docs/roadmap.md)
 - [OpenClaw 多 Agent 运行时](docs/openclaw-runtime.md)
+- [审阅与分支复查](docs/review-and-retry.md)
 
 ## 本地开发
 

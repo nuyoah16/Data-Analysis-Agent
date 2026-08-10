@@ -18,7 +18,9 @@ description: Generate a structured analysis report only from registered, quality
 3. Distinguish observed facts, statistical inferences, and recommendations.
 4. Include SQL and artifact references in an appendix rather than copying raw
    data into the narrative.
-5. Write `report.md` inside the current attempt and register it for Main review.
+5. Use `{baseDir}/scripts/render_report.py` for the evidence-bound first draft,
+   then improve readability without adding unregistered claims.
+6. Write `report.md` inside the current attempt and register it for Main review.
 
 ## Hard Constraints
 

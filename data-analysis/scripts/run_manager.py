@@ -7,10 +7,12 @@ import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 from typing import Any, Iterator
@@ -32,12 +34,14 @@ RUN_TRANSITIONS = {
 ATTEMPT_TRANSITIONS = {
     "planned": {"running", "failed"},
     "running": {"review", "completed", "failed"},
-    "review": {"running", "completed", "failed"},
+    "review": {"running", "completed", "revision_requested", "failed"},
+    "revision_requested": set(),
     "completed": set(),
     "failed": set(),
 }
 
-ATTEMPT_DIRECTORIES = ("inputs", "sql", "data", "analysis", "report", "logs")
+ATTEMPT_DIRECTORIES = ("inputs", "sql", "data", "analysis", "report", "review", "logs")
+INHERITED_DIRECTORIES = ("inputs", "sql", "data", "analysis", "report")
 
 
 class RunManagerError(ValueError):
@@ -81,6 +85,14 @@ def atomic_write_json(path: Path, value: dict[str, Any]) -> None:
     finally:
         if temp_path.exists():
             temp_path.unlink()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -170,9 +182,56 @@ def get_task(manifest: dict[str, Any], task_id: str) -> dict[str, Any]:
         raise RunManagerError(f"Unknown task_id: {task_id}") from error
 
 
+def copy_directory_contents(source: Path, destination: Path) -> None:
+    if not source.is_dir():
+        return
+    for child in source.iterdir():
+        if child.is_symlink():
+            raise RunManagerError(f"Refusing to inherit symbolic link: {child}")
+        target = destination / child.name
+        if child.is_dir():
+            target.mkdir(exist_ok=False)
+            copy_directory_contents(child, target)
+        elif child.is_file():
+            shutil.copy2(child, target)
+        else:
+            raise RunManagerError(f"Unsupported parent artifact type: {child}")
+
+
+def inherit_attempt(
+    *,
+    target_run: Path,
+    task_id: str,
+    parent_attempt: dict[str, Any],
+    attempt_dir: Path,
+) -> dict[str, Any]:
+    parent_id = parent_attempt["attempt_id"]
+    parent_dir = target_run / "tasks" / task_id / "attempts" / parent_id
+    for directory in INHERITED_DIRECTORIES:
+        copy_directory_contents(parent_dir / directory, attempt_dir / directory)
+
+    parent_review = parent_dir / "review" / "review.json"
+    if parent_review.is_file():
+        shutil.copy2(
+            parent_review,
+            attempt_dir / "inputs" / f"review-from-{parent_id}.json",
+        )
+
+    inherited_artifacts = {}
+    for name, artifact in parent_attempt.get("artifacts", {}).items():
+        relative_path = Path(artifact["path"])
+        if relative_path.parts and relative_path.parts[0] in INHERITED_DIRECTORIES:
+            inherited = dict(artifact)
+            inherited["inherited_from_attempt"] = parent_id
+            inherited_artifacts[name] = inherited
+    return inherited_artifacts
+
+
 def create_attempt(args: argparse.Namespace) -> dict[str, Any]:
     task_id = validate_identifier(args.task_id, "task_id")
     agent = validate_identifier(args.agent, "agent")
+    if args.max_revisions < 0:
+        raise RunManagerError("max_revisions cannot be negative")
     target_run = run_dir(args.run_id)
 
     with locked_manifest(target_run) as manifest:
@@ -192,17 +251,42 @@ def create_attempt(args: argparse.Namespace) -> dict[str, Any]:
         attempt_id = f"{len(task['attempts']) + 1:03d}"
         if args.parent_attempt:
             parent_attempt = validate_identifier(args.parent_attempt, "parent_attempt")
-            if not any(item["attempt_id"] == parent_attempt for item in task["attempts"]):
+            try:
+                parent = find_attempt(task, parent_attempt)
+            except RunManagerError as error:
                 raise RunManagerError(
                     f"Unknown parent attempt {parent_attempt} for task {task_id}"
+                ) from error
+            revision_count = sum(
+                item.get("parent_attempt") is not None for item in task["attempts"]
+            )
+            if revision_count >= args.max_revisions:
+                raise RunManagerError(
+                    f"Task {task_id} reached the maximum of {args.max_revisions} revisions"
                 )
         else:
             parent_attempt = None
+            parent = None
 
         attempt_dir = target_run / "tasks" / task_id / "attempts" / attempt_id
         attempt_dir.mkdir(parents=True, exist_ok=False)
-        for directory in ATTEMPT_DIRECTORIES:
-            (attempt_dir / directory).mkdir()
+        try:
+            for directory in ATTEMPT_DIRECTORIES:
+                (attempt_dir / directory).mkdir()
+
+            inherited_artifacts = (
+                inherit_attempt(
+                    target_run=target_run,
+                    task_id=task_id,
+                    parent_attempt=parent,
+                    attempt_dir=attempt_dir,
+                )
+                if parent is not None
+                else {}
+            )
+        except Exception:
+            shutil.rmtree(attempt_dir, ignore_errors=True)
+            raise
 
         created_at = utc_now()
         attempt = {
@@ -214,7 +298,7 @@ def create_attempt(args: argparse.Namespace) -> dict[str, Any]:
             "reason": args.reason,
             "created_at": created_at,
             "updated_at": created_at,
-            "artifacts": {},
+            "artifacts": inherited_artifacts,
         }
         task["attempts"].append(attempt)
         task["status"] = "planned"
@@ -328,6 +412,8 @@ def register_artifact(args: argparse.Namespace) -> dict[str, Any]:
             "name": artifact_name,
             "kind": args.kind,
             "path": str(relative_path),
+            "sha256": sha256_file(artifact_path),
+            "size_bytes": artifact_path.stat().st_size,
             "registered_at": utc_now(),
         }
         attempt["artifacts"][artifact_name] = artifact
@@ -342,6 +428,90 @@ def register_artifact(args: argparse.Namespace) -> dict[str, Any]:
             attempt_id=attempt_id,
         )
     return artifact
+
+
+def review_attempt(args: argparse.Namespace) -> dict[str, Any]:
+    task_id = validate_identifier(args.task_id, "task_id")
+    attempt_id = validate_identifier(args.attempt_id, "attempt_id")
+    if args.decision in {"revise", "reject"} and not args.issue:
+        raise RunManagerError(f"Decision {args.decision} requires an issue message")
+    target_run = run_dir(args.run_id)
+
+    with locked_manifest(target_run) as manifest:
+        if manifest["status"] != "review":
+            raise RunManagerError("Run must be in review status before an attempt review")
+        task = get_task(manifest, task_id)
+        attempt = find_attempt(task, attempt_id)
+        if attempt["status"] != "review":
+            raise RunManagerError("Attempt must be in review status before review submission")
+        if args.decision == "approve" and not attempt.get("artifacts"):
+            raise RunManagerError("Cannot approve an attempt without registered artifacts")
+
+        reviewed_at = utc_now()
+        issues = []
+        if args.issue:
+            issues.append(
+                {
+                    "task_id": task_id,
+                    "severity": args.severity,
+                    "message": args.issue,
+                }
+            )
+        review = {
+            "schema_version": "1.0",
+            "run_id": args.run_id,
+            "task_id": task_id,
+            "attempt_id": attempt_id,
+            "decision": args.decision,
+            "reviewer": args.actor,
+            "issues": issues,
+            "reviewed_at": reviewed_at,
+        }
+        attempt_dir = target_run / "tasks" / task_id / "attempts" / attempt_id
+        review_path = attempt_dir / "review" / "review.json"
+        atomic_write_json(review_path, review)
+        review_artifact = {
+            "name": "review",
+            "kind": "review",
+            "path": "review/review.json",
+            "sha256": sha256_file(review_path),
+            "size_bytes": review_path.stat().st_size,
+            "registered_at": reviewed_at,
+        }
+        attempt["artifacts"]["review"] = review_artifact
+        attempt["updated_at"] = reviewed_at
+
+        if args.decision == "approve":
+            attempt["status"] = "completed"
+            task["status"] = "completed"
+        elif args.decision == "revise":
+            attempt["status"] = "revision_requested"
+            task["status"] = "revision_requested"
+            manifest["status"] = "running"
+        else:
+            attempt["status"] = "failed"
+            task["status"] = "failed"
+            manifest["status"] = "failed"
+
+        atomic_write_json(attempt_dir / "attempt.json", attempt)
+        append_event(
+            manifest,
+            event=f"attempt.review_{args.decision}",
+            actor=args.actor,
+            message=args.issue or "Attempt approved",
+            task_id=task_id,
+            attempt_id=attempt_id,
+        )
+
+    return {
+        "run_id": args.run_id,
+        "task_id": task_id,
+        "attempt_id": attempt_id,
+        "decision": args.decision,
+        "attempt_status": attempt["status"],
+        "run_status": manifest["status"],
+        "review_path": str(review_path),
+    }
 
 
 def show_run(args: argparse.Namespace) -> dict[str, Any]:
@@ -366,6 +536,7 @@ def build_parser() -> argparse.ArgumentParser:
     attempt_parser.add_argument("--agent", required=True)
     attempt_parser.add_argument("--reason", required=True)
     attempt_parser.add_argument("--parent-attempt")
+    attempt_parser.add_argument("--max-revisions", type=int, default=2)
     attempt_parser.add_argument("--actor", default="main")
     attempt_parser.set_defaults(handler=create_attempt)
 
@@ -396,6 +567,22 @@ def build_parser() -> argparse.ArgumentParser:
     artifact_parser.add_argument("--path", required=True)
     artifact_parser.add_argument("--actor", default="main")
     artifact_parser.set_defaults(handler=register_artifact)
+
+    review_parser = subparsers.add_parser(
+        "review-attempt", help="Approve, revise, or reject an attempt under review"
+    )
+    review_parser.add_argument("--run-id", required=True)
+    review_parser.add_argument("--task-id", required=True)
+    review_parser.add_argument("--attempt-id", required=True)
+    review_parser.add_argument(
+        "--decision", choices=("approve", "revise", "reject"), required=True
+    )
+    review_parser.add_argument("--issue")
+    review_parser.add_argument(
+        "--severity", choices=("info", "warning", "error"), default="error"
+    )
+    review_parser.add_argument("--actor", default="main")
+    review_parser.set_defaults(handler=review_attempt)
 
     show_parser = subparsers.add_parser("show", help="Print a run manifest")
     show_parser.add_argument("--run-id", required=True)

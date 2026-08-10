@@ -44,7 +44,7 @@ class OpenClawConfigTests(unittest.TestCase):
         self.assertIn("exec", self.agents["sql"]["tools"]["allow"])
         self.assertIn("exec", self.agents["analyst"]["tools"]["allow"])
         self.assertNotIn("exec", self.agents["planner"]["tools"]["allow"])
-        self.assertNotIn("exec", self.agents["reporter"]["tools"]["allow"])
+        self.assertIn("exec", self.agents["reporter"]["tools"]["allow"])
         for role in ("planner", "sql", "analyst", "reporter"):
             self.assertIn("group:sessions", self.agents[role]["tools"]["deny"])
 
