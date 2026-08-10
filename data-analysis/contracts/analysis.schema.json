@@ -9,6 +9,9 @@
     "run_id": {"type": "string"},
     "task_id": {"type": "string"},
     "attempt_id": {"type": "string"},
+    "method": {"type": "string"},
+    "results": {"type": "object"},
+    "generated_at": {"type": "string", "format": "date-time"},
     "conclusions": {
       "type": "array",
       "items": {
