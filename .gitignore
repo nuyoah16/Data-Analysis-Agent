@@ -1,0 +1,38 @@
+# OpenClaw runtime state and personal context
+.openclaw/
+memory/
+MEMORY.md
+USER.md
+IDENTITY.md
+BOOTSTRAP.md
+HEARTBEAT.md
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Local data and generated run artifacts
+data-analysis/data/*
+!data-analysis/data/.gitkeep
+data-analysis/runs/
+data-analysis/notebooks/.ipynb_checkpoints/
+
+# Databases, logs, and caches
+*.sqlite
+*.sqlite-*
+*.db
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+node_modules/
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
