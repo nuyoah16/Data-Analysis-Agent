@@ -31,6 +31,18 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--base-config", type=Path)
     parser.add_argument("--output-config", type=Path)
     parser.add_argument("--copy-auth", action="store_true")
+    parser.add_argument(
+        "--auth-profile",
+        action="append",
+        default=[],
+        help="Pin a provider auth profile in the generated config (repeatable)",
+    )
+    parser.add_argument(
+        "--model-transport",
+        action="append",
+        default=[],
+        help="Set model transport as provider/model=auto|sse|websocket (repeatable)",
+    )
     parser.add_argument("--feishu-allow-user", action="append", default=[])
     parser.add_argument("--validate", action="store_true")
     parser.add_argument("--force", action="store_true")
@@ -80,6 +92,52 @@ def replace_placeholders(value: Any, replacements: dict[str, str]) -> Any:
             for key, item in value.items()
         }
     return value
+
+
+def group_auth_profiles(profile_ids: list[str]) -> dict[str, list[str]]:
+    grouped: dict[str, list[str]] = {}
+    for profile_id in profile_ids:
+        provider, separator, name = profile_id.partition(":")
+        if not separator or not provider or not name:
+            raise ProvisionError(
+                f"Invalid auth profile {profile_id!r}; expected provider:profile"
+            )
+        profiles = grouped.setdefault(provider, [])
+        if profile_id not in profiles:
+            profiles.append(profile_id)
+    return grouped
+
+
+def parse_model_transports(settings: list[str]) -> dict[str, str]:
+    transports: dict[str, str] = {}
+    for setting in settings:
+        model, separator, transport = setting.partition("=")
+        if (
+            not separator
+            or "/" not in model
+            or transport not in {"auto", "sse", "websocket"}
+        ):
+            raise ProvisionError(
+                f"Invalid model transport {setting!r}; expected "
+                "provider/model=auto|sse|websocket"
+            )
+        transports[model] = transport
+    return transports
+
+
+def pin_resolved_plugin_specs(config: dict[str, Any]) -> None:
+    plugins = config.get("plugins")
+    if not isinstance(plugins, dict):
+        return
+    installs = plugins.get("installs")
+    if not isinstance(installs, dict):
+        return
+    for install in installs.values():
+        if not isinstance(install, dict):
+            continue
+        resolved_spec = install.get("resolvedSpec")
+        if isinstance(resolved_spec, str) and resolved_spec.strip():
+            install["spec"] = resolved_spec
 
 
 def render_role_file(source: Path, destination: Path, replacements: dict[str, str]) -> None:
@@ -151,6 +209,7 @@ def backup_existing(path: Path) -> Path:
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     backup = path.with_name(f"{path.name}.backup.{timestamp}")
     shutil.copy2(path, backup)
+    backup.chmod(0o600)
     return backup
 
 
@@ -195,6 +254,41 @@ def provision(args: argparse.Namespace) -> dict[str, Any]:
     )
     base = read_json(base_config_path) if base_config_path.is_file() else {}
     merged = deep_merge(base, overlay)
+    pin_resolved_plugin_specs(merged)
+    if args.auth_profile:
+        auth = merged.setdefault("auth", {})
+        if not isinstance(auth, dict):
+            raise ProvisionError("auth must be an object to set --auth-profile")
+        order = auth.setdefault("order", {})
+        if not isinstance(order, dict):
+            raise ProvisionError("auth.order must be an object to set --auth-profile")
+        order.update(group_auth_profiles(args.auth_profile))
+    if args.model_transport:
+        agents = merged.setdefault("agents", {})
+        if not isinstance(agents, dict):
+            raise ProvisionError("agents must be an object to set --model-transport")
+        defaults = agents.setdefault("defaults", {})
+        if not isinstance(defaults, dict):
+            raise ProvisionError(
+                "agents.defaults must be an object to set --model-transport"
+            )
+        models = defaults.setdefault("models", {})
+        if not isinstance(models, dict):
+            raise ProvisionError(
+                "agents.defaults.models must be an object to set --model-transport"
+            )
+        for model, transport in parse_model_transports(
+            args.model_transport
+        ).items():
+            model_config = models.setdefault(model, {})
+            if not isinstance(model_config, dict):
+                raise ProvisionError(f"Model config for {model} must be an object")
+            params = model_config.setdefault("params", {})
+            if not isinstance(params, dict):
+                raise ProvisionError(f"Model params for {model} must be an object")
+            params["transport"] = transport
+            if transport == "sse":
+                params["openaiWsWarmup"] = False
     if args.feishu_allow_user:
         feishu = merged.get("channels", {}).get("feishu")
         if not isinstance(feishu, dict):
@@ -220,6 +314,7 @@ def provision(args: argparse.Namespace) -> dict[str, Any]:
         json.dumps(merged, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    output_config.chmod(0o600)
     if args.validate:
         validate_config(output_config, state_dir)
     return {

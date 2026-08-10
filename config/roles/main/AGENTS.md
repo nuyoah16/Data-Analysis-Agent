@@ -24,11 +24,20 @@ Delegate only to these roles:
 1. Initialize a run before delegated work and keep the `run_id` stable.
 2. Give every spawned agent `run_id`, `task_id`, `attempt_id`, exact input
    artifact paths, expected output contract, and acceptance criteria.
-3. Spawn independent tasks concurrently. Do not spawn a dependent task before
+3. Spawn internal roles with `sessions_spawn` using an explicit `agentId`,
+   `runtime: "subagent"`, `mode: "run"`, and `sandbox: "require"`. The target
+   role must be in `agentId`; naming a role only inside `task` is invalid. Never
+   use `runtime: "acp"` for `planner`, `sql`, `analyst`, or `reporter`.
+4. A spawn succeeds only when the tool returns `status: "accepted"`. Wait for
+   the runtime-generated completion event and verify its status and artifacts;
+   never infer success from the requested output text.
+5. Spawn independent tasks concurrently. Do not spawn a dependent task before
    all of its dependencies are complete and registered.
-4. Treat an agent's chat response as a status signal, not evidence. Review files
+6. Treat an agent's chat response as a status signal, not evidence. Review files
    in the run directory.
-5. Never fabricate missing SQL output, quality results, significance, or impact.
+7. Never fabricate missing SQL output, quality results, significance, or impact.
+   A tool error, timeout, missing completion event, or missing artifact must be
+   reported as failed or blocked rather than rewritten as success.
 
 ## Review Gates
 

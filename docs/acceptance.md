@@ -1,15 +1,31 @@
 # Acceptance Results
 
-Acceptance was run on 2026-08-10 with OpenClaw 2026.3.28.
+Acceptance was run on 2026-08-11 with OpenClaw 2026.3.28, Docker 29.7.2,
+and a Colima-backed Linux runtime on Apple silicon.
 
 ## Automated Verification
 
-- 63 unit and integration tests pass.
+- 70 unit and integration tests pass.
 - The committed multi-agent config passes `openclaw config validate`.
 - A clean provision creates five isolated agent workspaces and separate auth
-  directories without storing credentials in Git.
+  directories without storing credentials in Git. Generated configs and
+  backups have owner-only `0600` permissions.
 - The generated Feishu config uses a one-user DM allowlist and keeps group
   access disabled.
+
+## Live Multi-Agent Runtime
+
+- The `data-analysis-agent-sandbox:bookworm` image builds and runs as a
+  non-root user with Python, SQLite, PostgreSQL/MySQL clients, and `rg`.
+- Worker containers run with `network: none`; the project mount is read-only
+  and the run-artifact mount is writable.
+- Planner completed a sandboxed write/read check. SQL and Analyst completed
+  real sandboxed process executions. Reporter completed a write/read check.
+- Main spawned Planner through OpenClaw's native `sessions_spawn` runtime and
+  received its completion event.
+- Main then accepted four independent Planner, SQL, Analyst, and Reporter jobs
+  in one fan-out. All four workers returned their expected markers, and Main's
+  transcript recorded four successful completion events.
 
 ## Experiment Workflow
 
@@ -33,10 +49,20 @@ Run: `data-analysis/runs/acceptance-anomaly-final/`
 - The two-level contribution table, causal limitation, artifact hashes, and
   review records appear in the final report.
 
-## Remaining Runtime Acceptance
+## Channel And Security Acceptance
 
-Docker is not installed on the current machine. The image, no-network sandbox,
-read-only project mount, role tool policies, and provisioning are implemented,
-but live `sessions_spawn` execution inside containers has not been run. Feishu
-credentials and routing are preserved in the generated local config, but no
-test message was sent automatically to avoid unsolicited external actions.
+- One clearly labelled Feishu progress message was delivered to the sole
+  allowlisted user; no group message was sent.
+- `openclaw security audit` reports 0 critical, 2 warnings, and 1 informational
+  finding. The warnings concern trusted proxy configuration for a future
+  reverse proxy and ineffective legacy node command names inherited from the
+  base config; the current gateway remains loopback-only.
+- The project-specific generated config was validated without replacing or
+  restarting the existing OpenClaw service.
+
+## User Acceptance Boundary
+
+The outbound Feishu path is verified. A request initiated by the user from
+Feishu and a real warehouse-backed analysis remain interactive acceptance
+items; deterministic SQLite/CSV workflows cover the repository regression
+suite without requiring enterprise credentials.

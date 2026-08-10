@@ -9,7 +9,13 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 2
 fi
 
+build_args=()
+if [[ -n "${DEBIAN_MIRROR:-}" ]]; then
+  build_args+=(--build-arg "DEBIAN_MIRROR=${DEBIAN_MIRROR}")
+fi
+
 docker build \
+  "${build_args[@]}" \
   --tag data-analysis-agent-sandbox:bookworm \
   --file "${PROJECT_ROOT}/sandbox/Dockerfile" \
   "${PROJECT_ROOT}/sandbox"

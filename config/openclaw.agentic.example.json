@@ -1,4 +1,23 @@
 {
+  "gateway": {
+    "controlUi": {
+      "allowInsecureAuth": false
+    }
+  },
+  "channels": {
+    "feishu": {
+      "tools": {
+        "doc": false,
+        "wiki": false,
+        "drive": false,
+        "perm": false,
+        "scopes": false
+      }
+    }
+  },
+  "plugins": {
+    "allow": ["feishu"]
+  },
   "agents": {
     "defaults": {
       "subagents": {
@@ -48,6 +67,7 @@
           "docker": {
             "image": "data-analysis-agent-sandbox:bookworm",
             "network": "none",
+            "dangerouslyAllowExternalBindSources": true,
             "binds": [
               "${OPENCLAW_DEMO_ROOT}:/project:ro",
               "${OPENCLAW_DEMO_ROOT}/data-analysis/runs:/runs:rw"
@@ -73,6 +93,7 @@
           "docker": {
             "image": "data-analysis-agent-sandbox:bookworm",
             "network": "none",
+            "dangerouslyAllowExternalBindSources": true,
             "binds": [
               "${OPENCLAW_DEMO_ROOT}:/project:ro",
               "${OPENCLAW_DEMO_ROOT}/data-analysis/runs:/runs:rw"
@@ -98,6 +119,7 @@
           "docker": {
             "image": "data-analysis-agent-sandbox:bookworm",
             "network": "none",
+            "dangerouslyAllowExternalBindSources": true,
             "binds": [
               "${OPENCLAW_DEMO_ROOT}:/project:ro",
               "${OPENCLAW_DEMO_ROOT}/data-analysis/runs:/runs:rw"
@@ -123,6 +145,7 @@
           "docker": {
             "image": "data-analysis-agent-sandbox:bookworm",
             "network": "none",
+            "dangerouslyAllowExternalBindSources": true,
             "binds": [
               "${OPENCLAW_DEMO_ROOT}:/project:ro",
               "${OPENCLAW_DEMO_ROOT}/data-analysis/runs:/runs:rw"
@@ -139,6 +162,7 @@
     ]
   },
   "tools": {
+    "elevated": {"enabled": false},
     "sessions": {"visibility": "tree"},
     "loopDetection": {
       "enabled": true,

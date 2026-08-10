@@ -1,8 +1,11 @@
 FROM debian:bookworm-slim
 
+ARG DEBIAN_MIRROR=http://deb.debian.org
+
 USER root
 
-RUN apt-get update \
+RUN sed -i "s|http://deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
     && apt-get install -y --no-install-recommends \
         bash \
         ca-certificates \

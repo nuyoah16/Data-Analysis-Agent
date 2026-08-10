@@ -6,6 +6,7 @@ import unittest
 WORKSPACE = Path(__file__).resolve().parents[1]
 CONFIG = WORKSPACE / "config" / "openclaw.agentic.example.json"
 MANIFEST = WORKSPACE / "config" / "role-manifest.json"
+MAIN_PROMPT = WORKSPACE / "config" / "roles" / "main" / "AGENTS.md"
 
 
 class OpenClawConfigTests(unittest.TestCase):
@@ -34,11 +35,15 @@ class OpenClawConfigTests(unittest.TestCase):
             self.assertEqual(sandbox["scope"], "agent")
             self.assertEqual(sandbox["workspaceAccess"], "rw")
             self.assertEqual(sandbox["docker"]["network"], "none")
+            self.assertTrue(
+                sandbox["docker"]["dangerouslyAllowExternalBindSources"]
+            )
             binds = sandbox["docker"]["binds"]
             self.assertTrue(any(bind.endswith(":/project:ro") for bind in binds))
             self.assertTrue(any(bind.endswith(":/runs:rw") for bind in binds))
 
     def test_tool_policies_keep_roles_separate(self):
+        self.assertFalse(self.config["tools"]["elevated"]["enabled"])
         self.assertNotIn("exec", self.agents["main"]["tools"]["allow"])
         self.assertIn("sessions_spawn", self.agents["main"]["tools"]["allow"])
         self.assertIn("exec", self.agents["sql"]["tools"]["allow"])
@@ -47,6 +52,14 @@ class OpenClawConfigTests(unittest.TestCase):
         self.assertIn("exec", self.agents["reporter"]["tools"]["allow"])
         for role in ("planner", "sql", "analyst", "reporter"):
             self.assertIn("group:sessions", self.agents[role]["tools"]["deny"])
+
+    def test_main_prompt_requires_native_sandboxed_subagents(self):
+        prompt = MAIN_PROMPT.read_text(encoding="utf-8")
+        self.assertIn("explicit `agentId`", prompt)
+        self.assertIn('runtime: "subagent"', prompt)
+        self.assertIn('sandbox: "require"', prompt)
+        self.assertIn('status: "accepted"', prompt)
+        self.assertIn('use `runtime: "acp"`', prompt)
 
     def test_role_manifest_assigns_only_existing_skills(self):
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
@@ -59,6 +72,18 @@ class OpenClawConfigTests(unittest.TestCase):
         serialized = CONFIG.read_text(encoding="utf-8").lower()
         for marker in ("appsecret", "apikey", "password", "token"):
             self.assertNotIn(marker, serialized)
+
+    def test_runtime_security_defaults_are_explicit(self):
+        self.assertFalse(
+            self.config["gateway"]["controlUi"]["allowInsecureAuth"]
+        )
+        self.assertEqual(self.config["plugins"]["allow"], ["feishu"])
+        self.assertTrue(
+            all(
+                value is False
+                for value in self.config["channels"]["feishu"]["tools"].values()
+            )
+        )
 
 
 if __name__ == "__main__":

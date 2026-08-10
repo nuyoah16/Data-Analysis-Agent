@@ -18,12 +18,10 @@
 - 可复现的实验检验、CSV 质量检查和加和指标维度贡献拆解脚本。
 - Main 审阅、产物完整性校验、分支复查与结构化报告生成。
 - Main、Planner、SQL、Analyst、Reporter 五角色 OpenClaw 配置、Skills 隔离与最小工具权限。
+- Main 对 Planner、SQL、Analyst、Reporter 的真实会话调度、四路并行执行与完成回传。
+- 无网络 Docker 沙箱、项目只读挂载、运行产物可写挂载与角色工具隔离。
 - 实验增量与两层维度异动归因端到端回归案例。
-
-当前尚未完成：
-
-- 安装 Docker 后的 OpenClaw `sessions_spawn` 真实多 Agent 会话与沙箱实跑。
-- 飞书真实消息的进度通知回归（生成配置已收紧为单用户 allowlist）。
+- 飞书单用户白名单、群聊禁用与真实出站进度通知。
 
 ## 设计文档
 
@@ -66,6 +64,8 @@ python3 data-analysis/scripts/run_manager.py create-attempt \
 python3 scripts/provision_openclaw.py \
   --state-dir /path/to/openclaw-state \
   --copy-auth \
+  --auth-profile openai-codex:default \
+  --model-transport openai-codex/gpt-5.4=sse \
   --validate
 ```
 

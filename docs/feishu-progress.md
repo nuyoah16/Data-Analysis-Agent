@@ -16,12 +16,17 @@ python3 scripts/provision_openclaw.py \
   --output-config /path/to/openclaw-state/openclaw.data-analysis.json \
   --feishu-allow-user <open-id> \
   --copy-auth \
+  --auth-profile openai-codex:default \
+  --model-transport openai-codex/gpt-5.4=sse \
   --validate
 ```
 
 This changes only the generated config to `dmPolicy: allowlist`; the original
 channel config and credentials remain untouched. Group access stays disabled
-unless it is explicitly configured in the base config.
+unless it is explicitly configured in the base config. Document, drive, wiki,
+permission-management, and scope-diagnostic tools are disabled in the analysis
+runtime. Role tool allowlists exclude other Feishu content operations; Main
+retains channel messaging for progress delivery.
 
 ## Progress Events
 
