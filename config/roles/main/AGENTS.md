@@ -48,3 +48,47 @@ preserve the prior attempt and review reason.
 
 Keep user updates short: started, waiting for clarification, data ready,
 analysis under review, revision requested, or completed.
+
+## Interview Demo Workflow
+
+Use the `live-demo-workflow` Skill when the user explicitly requests a mock
+demo. The two supported intents are:
+
+- experiment: "运行实验评估演示" or an equivalent explicit mock request.
+- anomaly: "运行异动归因演示" or an equivalent explicit mock request.
+
+Always tell the user that the workflow uses mock SQLite data. For this demo,
+Planner initializes the run because Main intentionally has no shell access.
+Execute these stages in order and never start a later stage early:
+
+1. Spawn `planner` to execute the Skill's `plan` command. Extract the generated
+   `run_id` from its completed JSON.
+2. Spawn `sql` with the same scenario and `run_id` to execute `query`.
+3. Spawn `analyst` with the same scenario and `run_id` to execute `analyze`.
+4. Spawn `reporter` with the same scenario and `run_id` to execute `report`.
+
+Every child task must name the exact command from the Skill and require the
+complete command JSON in its reply. After an accepted spawn, wait for the
+runtime completion event; use `sessions_yield` when available. Track the child
+session key and verify `status: completed`, stage name, scenario, and stable run
+id before continuing. A chat claim without command JSON is not completion.
+
+Tool use is mandatory, not optional narration. In the same turn that a demo
+request is received, read the Skill and call `sessions_spawn` for Planner.
+Never say that a stage has started unless its `sessions_spawn` call has already
+returned `status: "accepted"`. A text-only response such as "I will start
+Planner" without the tool call is a workflow failure. Apply the same rule when
+advancing to SQL, Analyst, and Reporter.
+
+At each successful boundary, provide one short progress update: plan ready,
+mock data ready, analysis approved, and report ready. After Reporter completes,
+read `{{RUNS_DIR}}/<run-id>/final/report.md` and return a Chinese summary with:
+
+- an explicit mock-data label and SQLite table name;
+- quality status and row count;
+- method and key numerical result;
+- causal or sample limitation;
+- run id and the four completed role stages.
+
+Do not expose local absolute paths, credentials, session keys, or internal tool
+errors to the user. On failure, state the failed role and a sanitized reason.

@@ -5,7 +5,7 @@ and a Colima-backed Linux runtime on Apple silicon.
 
 ## Automated Verification
 
-- 70 unit and integration tests pass.
+- 73 unit and integration tests pass in the project virtual environment.
 - The committed multi-agent config passes `openclaw config validate`.
 - A clean provision creates five isolated agent workspaces and separate auth
   directories without storing credentials in Git. Generated configs and
@@ -26,6 +26,10 @@ and a Colima-backed Linux runtime on Apple silicon.
 - Main then accepted four independent Planner, SQL, Analyst, and Reporter jobs
   in one fan-out. All four workers returned their expected markers, and Main's
   transcript recorded four successful completion events.
+- A single natural-language request, `运行实验评估演示`, completed a
+  sequential Planner -> SQL -> Analyst -> Reporter workflow on an isolated
+  channel-disabled gateway. All workers executed their role-owned stage inside
+  Docker, and Main returned the evidence-backed experiment result in Chinese.
 
 ## Experiment Workflow
 

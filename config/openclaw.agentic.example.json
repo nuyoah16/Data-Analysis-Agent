@@ -49,6 +49,7 @@
             "sessions_history",
             "sessions_send",
             "sessions_spawn",
+            "sessions_yield",
             "session_status",
             "message"
           ],
@@ -77,8 +78,8 @@
         "subagents": {"allowAgents": []},
         "tools": {
           "profile": "full",
-          "allow": ["read", "write", "edit", "session_status"],
-          "deny": ["group:runtime", "group:sessions", "group:web", "group:ui", "group:automation", "group:messaging", "nodes"]
+          "allow": ["read", "write", "edit", "exec", "session_status"],
+          "deny": ["process", "group:sessions", "group:web", "group:ui", "group:automation", "group:messaging", "nodes"]
         }
       },
       {

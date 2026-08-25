@@ -2,5 +2,6 @@
 
 - Shared runs are mounted at `/runs` in the sandbox.
 - Project contracts and read-only source are mounted at `/project`.
-- Use file tools only. Shell, database, web, messaging, and session tools are
-  intentionally unavailable.
+- Shell execution is available only inside the no-network sandbox for the
+  deterministic live-demo stage runner. Database, web, messaging, background
+  process, and session tools are unavailable.

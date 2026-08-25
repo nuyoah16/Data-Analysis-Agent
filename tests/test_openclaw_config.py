@@ -48,7 +48,8 @@ class OpenClawConfigTests(unittest.TestCase):
         self.assertIn("sessions_spawn", self.agents["main"]["tools"]["allow"])
         self.assertIn("exec", self.agents["sql"]["tools"]["allow"])
         self.assertIn("exec", self.agents["analyst"]["tools"]["allow"])
-        self.assertNotIn("exec", self.agents["planner"]["tools"]["allow"])
+        self.assertIn("exec", self.agents["planner"]["tools"]["allow"])
+        self.assertIn("process", self.agents["planner"]["tools"]["deny"])
         self.assertIn("exec", self.agents["reporter"]["tools"]["allow"])
         for role in ("planner", "sql", "analyst", "reporter"):
             self.assertIn("group:sessions", self.agents[role]["tools"]["deny"])
@@ -60,6 +61,9 @@ class OpenClawConfigTests(unittest.TestCase):
         self.assertIn('sandbox: "require"', prompt)
         self.assertIn('status: "accepted"', prompt)
         self.assertIn('use `runtime: "acp"`', prompt)
+        self.assertIn("## Interview Demo Workflow", prompt)
+        self.assertIn("live-demo-workflow", prompt)
+        self.assertIn("sessions_yield", self.agents["main"]["tools"]["allow"])
 
     def test_role_manifest_assigns_only_existing_skills(self):
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
