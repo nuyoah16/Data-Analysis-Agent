@@ -64,6 +64,8 @@ class OpenClawConfigTests(unittest.TestCase):
         self.assertIn("## Bundled Business Analysis Workflow", prompt)
         self.assertIn("business-analysis-workflow", prompt)
         self.assertIn("special trigger phrase", prompt)
+        self.assertIn("数据边界：当前环境使用本地合成业务样例数据", prompt)
+        self.assertIn("do not append a", prompt)
         self.assertIn("sessions_yield", self.agents["main"]["tools"]["allow"])
 
     def test_role_manifest_assigns_only_existing_skills(self):

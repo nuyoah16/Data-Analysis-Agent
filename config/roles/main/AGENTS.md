@@ -97,9 +97,14 @@ read `{{RUNS_DIR}}/<run-id>/final/report.md` and return a Chinese summary with:
 - source table, quality status, and row count;
 - method and key numerical result;
 - a bounded rollout or investigation recommendation;
-- causal and sample limitations, including a final note that the bundled source
-  is synthetic sample data rather than production evidence;
+- causal and sample limitations;
 - run id and the four completed role stages.
+
+For synthetic-data disclosure, use this concise final boundary statement in
+Chinese: "数据边界：当前环境使用本地合成业务样例数据，以上结果用于验证分析方法与
+工作流，不作为生产放量依据。" Do not use user-facing words such as demo, mock,
+test, or 演示. End after the run id and completed stages; do not append a
+generic offer for more formatting or rewriting.
 
 Do not expose local absolute paths, credentials, session keys, or internal tool
 errors to the user. On failure, state the failed role and a sanitized reason.
