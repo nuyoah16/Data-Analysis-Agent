@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute one role-owned stage of the interview demo workflow."""
+"""Execute one role-owned stage of the bundled business analysis workflow."""
 
 from __future__ import annotations
 
@@ -18,17 +18,17 @@ import run_demo
 
 
 DEFAULT_REQUESTS = {
-    "experiment": "评估算法组相较固定任务组是否带来显著的转化增量。",
-    "anomaly": "分析收入从基准期到当期下降的主要区域和渠道贡献。",
+    "experiment": run_demo.scenario_definition("experiment")["request"],
+    "anomaly": run_demo.scenario_definition("anomaly")["request"],
 }
 
 
-class LiveDemoError(ValueError):
-    """Raised when a live demo stage is invoked out of order or with bad input."""
+class BusinessCaseError(ValueError):
+    """Raised when a business analysis stage is out of order or malformed."""
 
 
 def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run one live multi-agent demo stage")
+    parser = argparse.ArgumentParser(description="Run one multi-agent business analysis stage")
     parser.add_argument(
         "stage", choices=("plan", "query", "analyze", "report")
     )
@@ -43,7 +43,7 @@ def parse_arguments() -> argparse.Namespace:
 
 def make_run_id(scenario: str) -> str:
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return f"interview-{scenario}-{timestamp}-{os.urandom(2).hex()}"
+    return f"analysis-{scenario}-{timestamp}-{os.urandom(2).hex()}"
 
 
 def stage_environment(runs_dir: Path) -> tuple[dict[str, str], Path]:
@@ -58,16 +58,16 @@ def read_object(path: Path) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise LiveDemoError(f"Cannot read required artifact {path}: {error}") from error
+        raise BusinessCaseError(f"Cannot read required artifact {path}: {error}") from error
     if not isinstance(value, dict):
-        raise LiveDemoError(f"Artifact must contain a JSON object: {path}")
+        raise BusinessCaseError(f"Artifact must contain a JSON object: {path}")
     return value
 
 
 def require_scenario(run_dir: Path, scenario: str) -> None:
-    metadata = read_object(run_dir / "demo.json")
+    metadata = read_object(run_dir / "dataset.json")
     if metadata.get("scenario") != scenario:
-        raise LiveDemoError(
+        raise BusinessCaseError(
             f"Scenario mismatch: run uses {metadata.get('scenario')!r}, got {scenario!r}"
         )
 
@@ -75,7 +75,7 @@ def require_scenario(run_dir: Path, scenario: str) -> None:
 def require_run_status(run_dir: Path, expected: set[str]) -> dict[str, Any]:
     manifest = read_object(run_dir / "manifest.json")
     if manifest.get("status") not in expected:
-        raise LiveDemoError(
+        raise BusinessCaseError(
             f"Run status must be one of {sorted(expected)}, got {manifest.get('status')!r}"
         )
     return manifest
@@ -94,7 +94,7 @@ def make_plan(run_id: str, scenario: str) -> dict[str, Any]:
             {
                 "task_id": "query-data",
                 "agent": "sql",
-                "description": "Retrieve approved row-level mock data",
+                "description": "Retrieve approved row-level analysis data",
                 "dependencies": [],
             },
             {
@@ -128,7 +128,7 @@ def plan_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir: 
     )
     run_dir = Path(initialized["run_dir"])
     progress_path = run_dir / "progress.jsonl"
-    run_demo.emit_progress(progress_path, "started", "main", "Interview demo initialized")
+    run_demo.emit_progress(progress_path, "started", "main", "Business analysis request initialized")
 
     plan = make_plan(run_id, args.scenario)
     (run_dir / "plan.json").write_text(
@@ -152,10 +152,11 @@ def plan_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir: 
     metadata = {
         "schema_version": "1.0",
         "scenario": args.scenario,
-        "mock_data": True,
+        "data_classification": "synthetic_business_sample",
+        "synthetic_data": True,
         "created_at": run_demo.utc_now(),
     }
-    (run_dir / "demo.json").write_text(
+    (run_dir / "dataset.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
@@ -174,12 +175,12 @@ def plan_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir: 
 
 def query_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir: Path) -> dict[str, Any]:
     if not args.run_id:
-        raise LiveDemoError("--run-id is required after the plan stage")
+        raise BusinessCaseError("--run-id is required after the plan stage")
     run_dir = runs_dir / args.run_id
     require_scenario(run_dir, args.scenario)
     manifest = require_run_status(run_dir, {"planned"})
     if "query-data" in manifest.get("tasks", {}):
-        raise LiveDemoError("query stage already exists for this run")
+        raise BusinessCaseError("query stage already exists for this run")
 
     definition = run_demo.scenario_definition(args.scenario)
     attempt = run_demo.create_attempt(environment, args.run_id, "query-data", "sql")
@@ -188,7 +189,7 @@ def query_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir:
         environment, args.run_id, "query-data", attempt["attempt_id"], "running", "sql"
     )
     attempt_dir = Path(attempt["attempt_dir"])
-    database = attempt_dir / "inputs" / "demo.sqlite"
+    database = attempt_dir / "inputs" / "analytics.sqlite"
     run_demo.setup_database(database, args.scenario)
     sql_path = attempt_dir / "sql" / "query.sql"
     sql_path.write_text(definition["query"] + "\n", encoding="utf-8")
@@ -203,6 +204,8 @@ def query_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir:
             str(database),
             "--output",
             str(result_path),
+            "--max-rows",
+            "5000",
             definition["query"],
         ],
         environment=environment,
@@ -233,7 +236,7 @@ def query_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir:
         "sql",
     )
     run_demo.emit_progress(
-        run_dir / "progress.jsonl", "data_ready", "sql", "Guarded mock query completed"
+        run_dir / "progress.jsonl", "data_ready", "sql", "Read-only source query completed"
     )
     query_manifest = read_object(query_manifest_path)
     return {
@@ -247,20 +250,21 @@ def query_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir:
         "source_tables": query_manifest["source_tables"],
         "row_count": query_manifest["row_count"],
         "read_only_guard": query_manifest["read_only_guard"],
+        "data_classification": "synthetic_business_sample",
     }
 
 
 def analyze_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir: Path) -> dict[str, Any]:
     if not args.run_id:
-        raise LiveDemoError("--run-id is required after the plan stage")
+        raise BusinessCaseError("--run-id is required after the plan stage")
     run_dir = runs_dir / args.run_id
     require_scenario(run_dir, args.scenario)
     manifest = require_run_status(run_dir, {"running"})
     query_task = manifest.get("tasks", {}).get("query-data", {})
     if query_task.get("status") != "completed":
-        raise LiveDemoError("query-data must be completed before analysis")
+        raise BusinessCaseError("query-data must be completed before analysis")
     if "analyze-data" in manifest.get("tasks", {}):
-        raise LiveDemoError("analyze stage already exists for this run")
+        raise BusinessCaseError("analyze stage already exists for this run")
 
     definition = run_demo.scenario_definition(args.scenario)
     query_attempt = query_task["attempts"][-1]
@@ -311,15 +315,15 @@ def analyze_stage(args: argparse.Namespace, environment: dict[str, str], runs_di
             "--output",
             str(analysis_path),
             "--group-column",
-            "group_name",
+            definition["group_column"],
             "--metric-column",
-            "converted",
+            definition["metric_column"],
             "--control-value",
-            "fixed_task",
+            definition["control_value"],
             "--treatment-value",
-            "algorithm",
+            definition["treatment_value"],
             "--metric-name",
-            "conversion_rate",
+            definition["metric_name"],
             "--run-id",
             args.run_id,
             "--task-id",
@@ -343,7 +347,7 @@ def analyze_stage(args: argparse.Namespace, environment: dict[str, str], runs_di
             "--current-value",
             "current",
             "--metric-column",
-            "revenue",
+            definition["metric_column"],
             "--dimension-column",
             "region",
             "--dimension-column",
@@ -416,15 +420,15 @@ def analyze_stage(args: argparse.Namespace, environment: dict[str, str], runs_di
 
 def report_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir: Path) -> dict[str, Any]:
     if not args.run_id:
-        raise LiveDemoError("--run-id is required after the plan stage")
+        raise BusinessCaseError("--run-id is required after the plan stage")
     run_dir = runs_dir / args.run_id
     require_scenario(run_dir, args.scenario)
     manifest = require_run_status(run_dir, {"review"})
     analysis_task = manifest.get("tasks", {}).get("analyze-data", {})
     if analysis_task.get("status") != "completed":
-        raise LiveDemoError("analyze-data must pass review before reporting")
+        raise BusinessCaseError("analyze-data must pass review before reporting")
     if "write-report" in manifest.get("tasks", {}):
-        raise LiveDemoError("report stage already exists for this run")
+        raise BusinessCaseError("report stage already exists for this run")
 
     attempt = run_demo.create_attempt(environment, args.run_id, "write-report", "reporter")
     run_demo.set_run_status(environment, args.run_id, "running")
@@ -521,6 +525,7 @@ def report_stage(args: argparse.Namespace, environment: dict[str, str], runs_dir
         "results": analysis["results"],
         "conclusions": analysis["conclusions"],
         "limitations": analysis["limitations"],
+        "data_classification": "synthetic_business_sample",
     }
 
 
@@ -542,8 +547,8 @@ def main() -> int:
     args = parse_arguments()
     try:
         result = execute(args)
-    except (OSError, UnicodeError, LiveDemoError, run_demo.DemoError, sqlite3.Error) as error:
-        print(f"Live demo stage failed: {error}", file=sys.stderr)
+    except (OSError, UnicodeError, BusinessCaseError, run_demo.DemoError, sqlite3.Error) as error:
+        print(f"Business analysis stage failed: {error}", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
     return 0

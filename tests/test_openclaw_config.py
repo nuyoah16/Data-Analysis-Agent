@@ -61,8 +61,9 @@ class OpenClawConfigTests(unittest.TestCase):
         self.assertIn('sandbox: "require"', prompt)
         self.assertIn('status: "accepted"', prompt)
         self.assertIn('use `runtime: "acp"`', prompt)
-        self.assertIn("## Interview Demo Workflow", prompt)
-        self.assertIn("live-demo-workflow", prompt)
+        self.assertIn("## Bundled Business Analysis Workflow", prompt)
+        self.assertIn("business-analysis-workflow", prompt)
+        self.assertIn("special trigger phrase", prompt)
         self.assertIn("sessions_yield", self.agents["main"]["tools"]["allow"])
 
     def test_role_manifest_assigns_only_existing_skills(self):

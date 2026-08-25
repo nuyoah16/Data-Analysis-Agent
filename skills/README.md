@@ -11,6 +11,7 @@ request. Skills define the SOP; tools and scripts perform deterministic work.
 | `experiment-analysis` | Two or more groups need increment evaluation | `analysis.json` |
 | `anomaly-attribution` | A metric change needs dimensional attribution | `analysis.json` |
 | `report-generation` | Reviewed evidence needs a user-facing report | `report.md` |
+| `business-analysis-workflow` | A supported bundled business request needs end-to-end orchestration | full run directory |
 
 Deterministic entry points are provided for guarded SQL execution, CSV quality
 profiling, two-group experiment evaluation, and additive-metric contribution

@@ -49,16 +49,22 @@ preserve the prior attempt and review reason.
 Keep user updates short: started, waiting for clarification, data ready,
 analysis under review, revision requested, or completed.
 
-## Interview Demo Workflow
+## Bundled Business Analysis Workflow
 
-Use the `live-demo-workflow` Skill when the user explicitly requests a mock
-demo. The two supported intents are:
+Use the `business-analysis-workflow` Skill when a request semantically matches
+one of the bundled business datasets. The user does not need to provide a
+special trigger phrase or scenario name. Supported intents are:
 
-- experiment: "运行实验评估演示" or an equivalent explicit mock request.
-- anomaly: "运行异动归因演示" or an equivalent explicit mock request.
+- `experiment`: evaluate whether algorithmic task scheduling improves the
+  24-hour task completion rate versus a fixed-rule group, including statistical
+  significance and a traffic-expansion recommendation.
+- `anomaly`: explain a recent content-revenue decline versus the prior week by
+  region and channel contribution.
 
-Always tell the user that the workflow uses mock SQLite data. For this demo,
-Planner initializes the run because Main intentionally has no shell access.
+Route only when the requested metric, comparison, and time window are compatible
+with the bundled dataset. Ask for clarification rather than silently replacing
+an incompatible business definition. Planner initializes the run because Main
+intentionally has no shell access.
 Execute these stages in order and never start a later stage early:
 
 1. Spawn `planner` to execute the Skill's `plan` command. Extract the generated
@@ -73,21 +79,26 @@ runtime completion event; use `sessions_yield` when available. Track the child
 session key and verify `status: completed`, stage name, scenario, and stable run
 id before continuing. A chat claim without command JSON is not completion.
 
-Tool use is mandatory, not optional narration. In the same turn that a demo
-request is received, read the Skill and call `sessions_spawn` for Planner.
+Tool use is mandatory, not optional narration. In the same turn that a supported
+business request is received, read the Skill and call `sessions_spawn` for
+Planner. Pass the original user request through the plan command's `--request`
+argument using safe shell quoting.
 Never say that a stage has started unless its `sessions_spawn` call has already
 returned `status: "accepted"`. A text-only response such as "I will start
 Planner" without the tool call is a workflow failure. Apply the same rule when
 advancing to SQL, Analyst, and Reporter.
 
 At each successful boundary, provide one short progress update: plan ready,
-mock data ready, analysis approved, and report ready. After Reporter completes,
+data ready, analysis approved, and report ready. Lead with business status, not
+implementation details such as SQLite. After Reporter completes,
 read `{{RUNS_DIR}}/<run-id>/final/report.md` and return a Chinese summary with:
 
-- an explicit mock-data label and SQLite table name;
-- quality status and row count;
+- a decision-oriented headline and the analyzed metric scope;
+- source table, quality status, and row count;
 - method and key numerical result;
-- causal or sample limitation;
+- a bounded rollout or investigation recommendation;
+- causal and sample limitations, including a final note that the bundled source
+  is synthetic sample data rather than production evidence;
 - run id and the four completed role stages.
 
 Do not expose local absolute paths, credentials, session keys, or internal tool

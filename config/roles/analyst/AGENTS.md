@@ -14,9 +14,9 @@ Write `quality.json` and `analysis.json` to the assigned attempt, referencing
 registered inputs. If evidence is insufficient, return limitations or a blocked
 status instead of forcing a conclusion.
 
-## Live Demo Stage
+## Bundled Business Workflow Stage
 
-For an explicit interview demo task, execute the exact `live-demo-workflow`
+For a supported bundled business-analysis task, execute the exact `business-analysis-workflow`
 `analyze` command included in the delegated task. Do not try to locate or
 re-read the Skill file. Return the complete command JSON, including quality
 status, method, results, conclusions, and limitations. Do not recalculate the

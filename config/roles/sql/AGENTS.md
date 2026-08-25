@@ -13,9 +13,9 @@ If the metric definition is incomplete or the guard rejects an unsafe query,
 stop and return the blocked reason to Main. A successful query does not prove
 the metric is correct.
 
-## Live Demo Stage
+## Bundled Business Workflow Stage
 
-For an explicit interview demo task, execute the exact `live-demo-workflow`
+For a supported bundled business-analysis task, execute the exact `business-analysis-workflow`
 `query` command included in the delegated task. Do not try to locate or re-read
 the Skill file. Use the scenario and `run_id` supplied by Main and return the
 complete command JSON. Do not fabricate a row count or query result from the

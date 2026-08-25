@@ -75,7 +75,7 @@ class EndToEndDemoTests(unittest.TestCase):
                 / "analysis.json"
             ).read_text(encoding="utf-8")
         )
-        self.assertAlmostEqual(analysis["results"]["effect"]["absolute_uplift"], 0.3)
+        self.assertAlmostEqual(analysis["results"]["effect"]["absolute_uplift"], 0.035)
         self.assertTrue(analysis["results"]["effect"]["significant_at_0_05"])
         quality = json.loads(
             (
@@ -90,7 +90,7 @@ class EndToEndDemoTests(unittest.TestCase):
         )
         self.assertEqual(quality["status"], "pass")
         report = (run_dir / "final" / "report.md").read_text(encoding="utf-8")
-        self.assertIn("conversion_rate", report)
+        self.assertIn("task_completion_rate_24h", report)
 
     def test_two_dimension_anomaly_workflow(self):
         run_dir = self.run_scenario("anomaly")
@@ -106,17 +106,17 @@ class EndToEndDemoTests(unittest.TestCase):
                 / "analysis.json"
             ).read_text(encoding="utf-8")
         )
-        self.assertEqual(analysis["results"]["absolute_change"], -50)
+        self.assertEqual(analysis["results"]["absolute_change"], -175000)
         leader = analysis["results"]["top_contributions"][0]
         self.assertEqual(
             leader["dimensions"], {"region": "north", "channel": "organic"}
         )
-        self.assertAlmostEqual(leader["contribution_share"], 0.6)
+        self.assertAlmostEqual(leader["contribution_share"], 0.8)
         route = json.loads((run_dir / "route.json").read_text(encoding="utf-8"))
         self.assertEqual(len(route["waves"]), 3)
         report = (run_dir / "final" / "report.md").read_text(encoding="utf-8")
         self.assertIn("region=north, channel=organic", report)
-        self.assertIn("60.00%", report)
+        self.assertIn("80.00%", report)
 
 
 if __name__ == "__main__":

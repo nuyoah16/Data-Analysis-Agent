@@ -22,7 +22,7 @@
 - 无网络 Docker 沙箱、项目只读挂载、运行产物可写挂载与角色工具隔离。
 - 实验增量与两层维度异动归因端到端回归案例。
 - 飞书单用户白名单、群聊禁用与真实出站进度通知。
-- 从自然语言演示请求到 Planner、SQL、Analyst、Reporter 串行执行和飞书结果返回的 mock 展示链路。
+- 从自然语言业务需求到 Planner、SQL、Analyst、Reporter 串行执行和飞书结果返回的端到端案例。
 
 ## 设计文档
 
@@ -31,7 +31,7 @@
 - [OpenClaw 多 Agent 运行时](docs/openclaw-runtime.md)
 - [审阅与分支复查](docs/review-and-retry.md)
 - [飞书进度与入口权限](docs/feishu-progress.md)
-- [面试现场演示](docs/interview-demo.md)
+- [飞书业务分析案例](docs/business-case.md)
 - [验收结果](docs/acceptance.md)
 
 ## 本地开发

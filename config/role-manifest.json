@@ -1,18 +1,18 @@
 {
   "main": {
-    "skills": ["request-planning", "report-generation", "live-demo-workflow"]
+    "skills": ["request-planning", "report-generation", "business-analysis-workflow"]
   },
   "planner": {
-    "skills": ["request-planning", "live-demo-workflow"]
+    "skills": ["request-planning", "business-analysis-workflow"]
   },
   "sql": {
-    "skills": ["sql-query", "live-demo-workflow"],
+    "skills": ["sql-query", "business-analysis-workflow"],
     "support_paths": ["data-analyst/scripts"]
   },
   "analyst": {
-    "skills": ["data-quality", "experiment-analysis", "anomaly-attribution", "live-demo-workflow"]
+    "skills": ["data-quality", "experiment-analysis", "anomaly-attribution", "business-analysis-workflow"]
   },
   "reporter": {
-    "skills": ["report-generation", "live-demo-workflow"]
+    "skills": ["report-generation", "business-analysis-workflow"]
   }
 }

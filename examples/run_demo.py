@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -93,54 +93,104 @@ def setup_database(database: Path, scenario: str) -> None:
     with sqlite3.connect(database) as connection:
         if scenario == "experiment":
             connection.execute(
-                "CREATE TABLE experiment_events (user_id INTEGER, group_name TEXT, converted INTEGER)"
+                "CREATE TABLE task_assignment_events ("
+                "event_date TEXT, user_id INTEGER, experiment_group TEXT, "
+                "task_completed_24h INTEGER, task_category TEXT)"
             )
-            rows = [
-                (index + 1, "fixed_task", int(index < 4)) for index in range(40)
-            ] + [
-                (index + 41, "algorithm", int(index < 16)) for index in range(40)
-            ]
+            start_date = datetime.now(timezone.utc).date() - timedelta(days=14)
+            categories = ("content_review", "quality_check", "catalog_enrichment")
+            rows = []
+            for group_offset, (group_name, completed_count) in enumerate(
+                (("fixed_rule", 360), ("algorithm", 430))
+            ):
+                for index in range(2000):
+                    rows.append(
+                        (
+                            (start_date + timedelta(days=index % 14)).isoformat(),
+                            group_offset * 2000 + index + 1,
+                            group_name,
+                            int((index * 997) % 2000 < completed_count),
+                            categories[index % len(categories)],
+                        )
+                    )
             connection.executemany(
-                "INSERT INTO experiment_events VALUES (?, ?, ?)", rows
+                "INSERT INTO task_assignment_events VALUES (?, ?, ?, ?, ?)", rows
             )
         else:
             connection.execute(
-                "CREATE TABLE metric_daily (period TEXT, region TEXT, channel TEXT, revenue REAL)"
+                "CREATE TABLE content_revenue_daily ("
+                "period TEXT, event_date TEXT, region TEXT, channel TEXT, revenue_yuan REAL)"
             )
+            current_week_start = datetime.now(timezone.utc).date() - timedelta(days=7)
+            daily_values = {
+                "baseline": {
+                    ("north", "organic"): 100000,
+                    ("north", "paid"): 70000,
+                    ("south", "organic"): 50000,
+                    ("south", "paid"): 30000,
+                },
+                "current": {
+                    ("north", "organic"): 80000,
+                    ("north", "paid"): 68000,
+                    ("south", "organic"): 48000,
+                    ("south", "paid"): 29000,
+                },
+            }
+            rows = []
+            for period, offset in (("baseline", -7), ("current", 0)):
+                for day_index in range(7):
+                    event_date = current_week_start + timedelta(days=offset + day_index)
+                    for (region, channel), revenue in daily_values[period].items():
+                        rows.append(
+                            (period, event_date.isoformat(), region, channel, revenue)
+                        )
             connection.executemany(
-                "INSERT INTO metric_daily VALUES (?, ?, ?, ?)",
-                [
-                    ("baseline", "north", "organic", 100),
-                    ("baseline", "north", "paid", 50),
-                    ("baseline", "south", "organic", 40),
-                    ("baseline", "south", "paid", 20),
-                    ("current", "north", "organic", 70),
-                    ("current", "north", "paid", 45),
-                    ("current", "south", "organic", 30),
-                    ("current", "south", "paid", 15),
-                ],
+                "INSERT INTO content_revenue_daily VALUES (?, ?, ?, ?, ?)", rows
             )
 
 
 def scenario_definition(scenario: str) -> dict[str, Any]:
     if scenario == "experiment":
         return {
-            "request": "Evaluate whether the algorithm group creates incremental conversion versus the fixed-task group.",
-            "objective": "Decide whether the algorithm treatment should proceed to broader validation.",
-            "metrics": ["conversion_rate"],
-            "dimensions": ["group_name"],
-            "assumptions": ["Users were randomly assigned before exposure."],
-            "query": "SELECT user_id, group_name, converted FROM experiment_events ORDER BY user_id",
-            "required_columns": ["user_id", "group_name", "converted"],
+            "request": "请评估最近14个完整自然日的人机协同任务分发实验：算法调度组相较固定规则组是否提升用户24小时任务完成率，并给出显著性结论及后续放量建议。",
+            "objective": "评估算法调度策略对24小时任务完成率的增量，支持是否扩大实验流量的决策。",
+            "metrics": ["task_completion_rate_24h"],
+            "dimensions": ["experiment_group", "event_date", "task_category"],
+            "assumptions": [
+                "用户在任务曝光前随机分组。",
+                "每个用户在分析窗口内仅计入一次，完成结果按24小时口径回收。",
+            ],
+            "source_table": "task_assignment_events",
+            "query": (
+                "SELECT event_date, user_id, experiment_group, task_completed_24h, task_category "
+                "FROM task_assignment_events ORDER BY event_date, user_id"
+            ),
+            "required_columns": [
+                "event_date",
+                "user_id",
+                "experiment_group",
+                "task_completed_24h",
+                "task_category",
+            ],
+            "group_column": "experiment_group",
+            "metric_column": "task_completed_24h",
+            "control_value": "fixed_rule",
+            "treatment_value": "algorithm",
+            "metric_name": "task_completion_rate_24h",
         }
     return {
-        "request": "Explain the revenue decline using region and channel contribution.",
-        "objective": "Locate the segments contributing most to the additive revenue decline.",
-        "metrics": ["revenue"],
-        "dimensions": ["region", "channel"],
-        "assumptions": ["Revenue is additive across the selected dimensions."],
-        "query": "SELECT period, region, channel, revenue FROM metric_daily ORDER BY period, region, channel",
-        "required_columns": ["period", "region", "channel", "revenue"],
+        "request": "请分析最近一周内容收入较上周下降的主要原因，按区域和渠道拆解下降贡献，并给出优先排查方向。",
+        "objective": "定位对近一周内容收入下降贡献最大的区域和渠道组合。",
+        "metrics": ["revenue_yuan"],
+        "dimensions": ["region", "channel", "event_date"],
+        "assumptions": ["收入可在所选区域和渠道维度上加和。"],
+        "source_table": "content_revenue_daily",
+        "query": (
+            "SELECT period, event_date, region, channel, revenue_yuan "
+            "FROM content_revenue_daily ORDER BY period, event_date, region, channel"
+        ),
+        "required_columns": ["period", "event_date", "region", "channel", "revenue_yuan"],
+        "metric_column": "revenue_yuan",
     }
 
 
@@ -232,7 +282,7 @@ def create_attempt(
         "--agent",
         agent,
         "--reason",
-        f"Execute {task_id} for the {run_id} demo",
+        f"Execute {task_id} for analysis run {run_id}",
     )
 
 
@@ -300,9 +350,7 @@ def write_query_manifest(path: Path, scenario: str, result_path: Path) -> None:
             {
                 "scenario": scenario,
                 "database_type": "sqlite",
-                "source_tables": [
-                    "experiment_events" if scenario == "experiment" else "metric_daily"
-                ],
+                "source_tables": [scenario_definition(scenario)["source_table"]],
                 "columns": header,
                 "row_count": row_count,
                 "read_only_guard": "passed",
@@ -354,7 +402,7 @@ def execute_demo(args: argparse.Namespace) -> dict[str, Any]:
             {
                 "task_id": "query-data",
                 "agent": "sql",
-                "description": "Retrieve the approved row-level demo data",
+                "description": "Retrieve the approved row-level analysis data",
                 "dependencies": [],
             },
             {
@@ -394,7 +442,7 @@ def execute_demo(args: argparse.Namespace) -> dict[str, Any]:
         environment, run_id, "query-data", query_attempt["attempt_id"], "running", "sql"
     )
     query_dir = Path(query_attempt["attempt_dir"])
-    database = query_dir / "inputs" / "demo.sqlite"
+    database = query_dir / "inputs" / "analytics.sqlite"
     setup_database(database, args.scenario)
     sql_path = query_dir / "sql" / "query.sql"
     sql_path.write_text(definition["query"] + "\n", encoding="utf-8")
@@ -409,6 +457,8 @@ def execute_demo(args: argparse.Namespace) -> dict[str, Any]:
             str(database),
             "--output",
             str(result_path),
+            "--max-rows",
+            "5000",
             definition["query"],
         ],
         environment=environment,
@@ -490,15 +540,15 @@ def execute_demo(args: argparse.Namespace) -> dict[str, Any]:
             "--output",
             str(analysis_path),
             "--group-column",
-            "group_name",
+            definition["group_column"],
             "--metric-column",
-            "converted",
+            definition["metric_column"],
             "--control-value",
-            "fixed_task",
+            definition["control_value"],
             "--treatment-value",
-            "algorithm",
+            definition["treatment_value"],
             "--metric-name",
-            "conversion_rate",
+            definition["metric_name"],
             "--run-id",
             run_id,
             "--task-id",
@@ -522,7 +572,7 @@ def execute_demo(args: argparse.Namespace) -> dict[str, Any]:
             "--current-value",
             "current",
             "--metric-column",
-            "revenue",
+            definition["metric_column"],
             "--dimension-column",
             "region",
             "--dimension-column",

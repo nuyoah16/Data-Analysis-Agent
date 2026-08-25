@@ -7,10 +7,10 @@ import unittest
 
 
 WORKSPACE = Path(__file__).resolve().parents[1]
-SCRIPT = WORKSPACE / "examples" / "live_demo_stage.py"
+SCRIPT = WORKSPACE / "examples" / "business_case_stage.py"
 
 
-class LiveDemoStageTests(unittest.TestCase):
+class BusinessCaseStageTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.runs_dir = Path(self.temp_dir.name) / "runs"
@@ -18,7 +18,7 @@ class LiveDemoStageTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
-    def run_stage(self, stage, scenario, run_id=None):
+    def run_stage(self, stage, scenario, run_id=None, request=None):
         command = [
             sys.executable,
             str(SCRIPT),
@@ -30,6 +30,8 @@ class LiveDemoStageTests(unittest.TestCase):
         ]
         if run_id:
             command.extend(["--run-id", run_id])
+        if request:
+            command.extend(["--request", request])
         result = subprocess.run(command, capture_output=True, text=True, check=False)
         return result
 
@@ -49,9 +51,11 @@ class LiveDemoStageTests(unittest.TestCase):
         run_id, outputs = self.complete_workflow("experiment")
 
         self.assertEqual([item["stage"] for item in outputs], ["plan", "query", "analyze", "report"])
-        self.assertEqual(outputs[1]["row_count"], 80)
+        self.assertEqual(outputs[1]["row_count"], 4000)
         effect = outputs[2]["results"]["effect"]
-        self.assertAlmostEqual(effect["absolute_uplift"], 0.3)
+        self.assertAlmostEqual(effect["absolute_uplift"], 0.035)
+        self.assertAlmostEqual(outputs[2]["results"]["control"]["mean"], 0.18)
+        self.assertAlmostEqual(outputs[2]["results"]["treatment"]["mean"], 0.215)
         self.assertTrue(effect["significant_at_0_05"])
         run_dir = self.runs_dir / run_id
         self.assertEqual(json.loads((run_dir / "manifest.json").read_text())["status"], "completed")
@@ -60,11 +64,26 @@ class LiveDemoStageTests(unittest.TestCase):
     def test_anomaly_stages_complete_traceable_workflow(self):
         _, outputs = self.complete_workflow("anomaly")
 
-        self.assertEqual(outputs[1]["row_count"], 8)
-        self.assertEqual(outputs[2]["results"]["absolute_change"], -50)
+        self.assertEqual(outputs[1]["row_count"], 56)
+        self.assertEqual(outputs[2]["results"]["absolute_change"], -175000)
         top = outputs[2]["results"]["top_contributions"][0]
         self.assertEqual(top["dimensions"], {"region": "north", "channel": "organic"})
-        self.assertAlmostEqual(top["contribution_share"], 0.6)
+        self.assertEqual(top["delta"], -140000)
+        self.assertAlmostEqual(top["contribution_share"], 0.8)
+
+    def test_plan_preserves_business_request_without_demo_keyword(self):
+        request = (
+            "请评估最近14个完整自然日的人机协同任务分发实验："
+            "算法调度组相较固定规则组是否提升用户24小时任务完成率？"
+        )
+
+        planned = self.run_stage("plan", "experiment", request=request)
+
+        self.assertEqual(planned.returncode, 0, planned.stderr)
+        run_id = json.loads(planned.stdout)["run_id"]
+        stored = json.loads((self.runs_dir / run_id / "request.json").read_text())
+        self.assertEqual(stored["request"], request)
+        self.assertTrue((self.runs_dir / run_id / "dataset.json").is_file())
 
     def test_rejects_out_of_order_stage(self):
         planned = self.run_stage("plan", "experiment")

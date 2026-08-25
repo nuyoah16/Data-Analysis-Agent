@@ -5,7 +5,7 @@ and a Colima-backed Linux runtime on Apple silicon.
 
 ## Automated Verification
 
-- 73 unit and integration tests pass in the project virtual environment.
+- 74 unit and integration tests pass in the project virtual environment.
 - The committed multi-agent config passes `openclaw config validate`.
 - A clean provision creates five isolated agent workspaces and separate auth
   directories without storing credentials in Git. Generated configs and
@@ -26,20 +26,21 @@ and a Colima-backed Linux runtime on Apple silicon.
 - Main then accepted four independent Planner, SQL, Analyst, and Reporter jobs
   in one fan-out. All four workers returned their expected markers, and Main's
   transcript recorded four successful completion events.
-- A single natural-language request, `运行实验评估演示`, completed a
-  sequential Planner -> SQL -> Analyst -> Reporter workflow on an isolated
-  channel-disabled gateway. All workers executed their role-owned stage inside
-  Docker, and Main returned the evidence-backed experiment result in Chinese.
+- A concrete business request about the increment of algorithmic task scheduling
+  completed a sequential Planner -> SQL -> Analyst -> Reporter workflow on an
+  isolated channel-disabled gateway. The request did not contain demo or mock
+  keywords. All workers executed their role-owned stage inside Docker, and Main
+  returned the evidence-backed experiment result in Chinese.
 
 ## Experiment Workflow
 
 Run: `data-analysis/runs/acceptance-experiment-final/`
 
-- 80 row-level observations passed required-column, missing-value, and duplicate
+- 4,000 row-level observations passed required-column, missing-value, and duplicate
   checks.
-- Fixed-task conversion: 10%; algorithm conversion: 40%.
-- Absolute uplift: 30 percentage points; relative uplift: 300%.
-- Two-sided p-value: 0.00195; 95% confidence interval: [0.1197, 0.4803].
+- Fixed-rule 24-hour task completion: 18.0%; algorithm completion: 21.5%.
+- Absolute uplift: 3.5 percentage points; relative uplift: 19.4%.
+- Two-sided p-value: 0.00543; 95% confidence interval: [0.0103, 0.0597].
 - SQL, quality, analysis, review, report, progress, and metrics artifacts were
   produced; all three tasks reached `completed`.
 
@@ -47,9 +48,9 @@ Run: `data-analysis/runs/acceptance-experiment-final/`
 
 Run: `data-analysis/runs/acceptance-anomaly-final/`
 
-- Revenue moved from 210 to 160, a decline of 50 or 23.81%.
-- The largest region-channel contributor was `north / organic`, down 30 and
-  explaining 60% of the total decline.
+- Revenue moved from 1,750,000 to 1,575,000, a decline of 175,000 or 10%.
+- The largest region-channel contributor was `north / organic`, down 140,000 and
+  explaining 80% of the total decline.
 - The two-level contribution table, causal limitation, artifact hashes, and
   review records appear in the final report.
 

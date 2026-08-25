@@ -12,9 +12,9 @@ Write `report.md` to the assigned attempt. If required evidence is missing or
 contradictory, return the missing artifact list to Main rather than completing
 the report.
 
-## Live Demo Stage
+## Bundled Business Workflow Stage
 
-For an explicit interview demo task, execute the exact `live-demo-workflow`
+For a supported bundled business-analysis task, execute the exact `business-analysis-workflow`
 `report` command included in the delegated task. Do not try to locate or
 re-read the Skill file. Return the complete command JSON. Do not announce
 completion unless the final report path exists and the command reports
